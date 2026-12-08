@@ -2,7 +2,7 @@
 # Run a coreMIS instance (pwp, jobsnow or umep) from the shared mw/develop hubs.
 #
 # Every instance uses the same backend hub, frontend hub and venv in this project root.
-# What differs per instance is set in scripts/instances/<instance>.env: its database, its
+# What differs per instance is set in scripts/configs/<instance>.env: its database, its
 # RabbitMQ vhost (so Celery tasks never cross instances), its language pack branch and its
 # ports. Everything else comes from backend/openimis-be_py/.env.
 #
@@ -11,16 +11,16 @@
 # host name, not per port, so two instances on plain "localhost" would share one login.
 #
 # Usage:
-#   scripts/instances/manage.sh <instance> [start] [--migrate] [--no-be] [--no-celery] [--no-fe]
-#   scripts/instances/manage.sh <instance> manage <manage.py arguments>
-#   scripts/instances/manage.sh <instance> langpack
-#   scripts/instances/manage.sh <instance> stop
+#   scripts/runserver.sh <instance> [start] [--migrate] [--no-be] [--no-celery] [--no-fe]
+#   scripts/runserver.sh <instance> manage <manage.py arguments>
+#   scripts/runserver.sh <instance> langpack
+#   scripts/runserver.sh <instance> stop
 #
 # Examples:
-#   scripts/instances/manage.sh pwp                      # Django, Celery and the frontend; Ctrl-C stops all three
-#   scripts/instances/manage.sh umep --migrate           # apply migrations to umepdb first
-#   scripts/instances/manage.sh jobsnow manage shell     # any manage.py command against jobsdb
-#   scripts/instances/manage.sh pwp manage test payroll --keepdb
+#   scripts/runserver.sh pwp                      # Django, Celery and the frontend; Ctrl-C stops all three
+#   scripts/runserver.sh umep --migrate           # apply migrations to umepdb first
+#   scripts/runserver.sh jobsnow manage shell     # any manage.py command against jobsdb
+#   scripts/runserver.sh pwp manage test payroll --keepdb
 #
 # Environment overrides:
 #   BE_PORT, FE_PORT    the instance's backend and frontend ports.
@@ -32,13 +32,13 @@
 # OPENIMIS_LANGUAGE_PACK_DIR and WEBPACK_CACHE_NAME (craco.config.js).
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BE_HUB="$ROOT/backend/openimis-be_py"
 BE_DIR="$BE_HUB/openIMIS"
 FE_HUB="$ROOT/frontend/openimis-fe_js"
 LANG_PACK_REPO="$ROOT/frontend/openimis-fe-coremis_language_pack_js"
 VENV="$ROOT/venv"
-INSTANCES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+INSTANCES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/configs"
 
 info() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33mWarning:\033[0m %s\n' "$*" >&2; }
@@ -51,7 +51,7 @@ usage() {
 }
 
 # Internal: run one service in its own process group, logging to a file and to the
-# terminal with a prefix. Called as: manage.sh __run <name> <dir> <log> <command...>
+# terminal with a prefix. Called as: runserver.sh __run <name> <dir> <log> <command...>
 if [ "${1:-}" = "__run" ]; then
   name=$2 dir=$3 log=$4
   shift 4
@@ -255,7 +255,7 @@ for arg in "$@"; do
 done
 
 mapfile -t already < <(running_groups)
-[ ${#already[@]} -eq 0 ] || die "$instance is already running. Stop it with: scripts/instances/manage.sh $instance stop"
+[ ${#already[@]} -eq 0 ] || die "$instance is already running. Stop it with: scripts/runserver.sh $instance stop"
 [ $run_be = 0 ] || ! port_busy "$BE_PORT" || die "Backend port $BE_PORT is in use ($(port_owner "$BE_PORT")). Stop that process, or set BE_PORT."
 [ $run_fe = 0 ] || ! port_busy "$FE_PORT" || die "Frontend port $FE_PORT is in use ($(port_owner "$FE_PORT")). Stop that process, or set FE_PORT."
 
