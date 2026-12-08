@@ -12,6 +12,34 @@ database, Celery vhost, language pack and ports, so several can run at the same 
 
 Jobs Now runs the RMEP and UPG programmes.
 
+## Setup
+
+Clone this repository as `scripts` in the folder that holds your backend and frontend
+checkouts:
+
+```text
+<project root>/
+├── backend/openimis-be_py/                          backend hub, with its .env
+├── frontend/openimis-fe_js/                         frontend hub, after yarn install
+├── frontend/openimis-fe-coremis_language_pack_js/   language pack, after yarn install
+├── venv/                                            Python venv with the backend modules
+└── scripts/                                         this repository
+```
+
+```bash
+cd <project root>
+git clone https://github.com/nlgfc2024/coremis-scripts.git scripts
+```
+
+You also need:
+
+- PostgreSQL with each instance's database. The connection settings come from the
+  backend hub's `.env`.
+- RabbitMQ with the management plugin on port 15672. The broker user in `.env` must be an
+  administrator for the script to create missing vhosts; otherwise create them yourself.
+- A frontend hub that supports running several instances (see
+  [Frontend hub requirements](#frontend-hub-requirements)).
+
 ## Usage
 
 ```bash
@@ -89,8 +117,9 @@ above. The script creates the Celery vhost on the first start.
 
 ## Frontend hub requirements
 
-The frontend hub (`frontend/openimis-fe_js`) must read these variables; the script checks
-for them:
+The frontend hub (`frontend/openimis-fe_js`) must read these variables, added in
+[openimis-fe_js#19](https://github.com/nlgfc2024/openimis-fe_js/pull/19). The script checks
+for them and stops if they're missing:
 
 - `API_PROXY_TARGET` in `src/setupProxy.js`: the backend the dev server sends `/api` to.
 - `OPENIMIS_LANGUAGE_PACK_DIR` in `craco.config.js`: where to load the language pack from.
