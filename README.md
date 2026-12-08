@@ -1,6 +1,6 @@
 # coreMIS instances
 
-`runserver.sh` runs the PWP, Jobs Now and UMEP instances from this one project root. All
+`runserver.sh` runs the PWP, Jobs Now and UMEP instances from one project root containing `backend/openimis-be_py/` and `frontend/openimis-fe_js/` directories. All
 three share the `mw/develop` backend hub, frontend hub and venv. Each instance has its own
 database, Celery vhost, language pack and ports, so several can run at the same time.
 
