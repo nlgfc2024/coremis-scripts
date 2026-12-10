@@ -122,7 +122,7 @@ sudo systemctl enable --now postgresql
 sudo -u postgres createuser --superuser --pwprompt coremis   # enter <db password>
 ```
 
-Save the password in `~/.pgpass` so that `psql`, `createdb` and `pg_restore` don't ask for
+Save the password in `~/.pgpass` so that `psql` and `createdb` don't ask for
 it each time:
 
 ```bash
@@ -286,42 +286,22 @@ Each instance has its own database:
 | `jobsnow` | `jobsdb` |
 | `umep`    | `umepdb` |
 
-There are two ways to get them:
-
-- **A. Restore a copy from the team.** Use this to work with real coreMIS data: programmes,
-  locations, roles and module settings.
-- **B. Build empty databases.** These have only openIMIS's demo data, with none of
-  the coreMIS programmes or settings. They are enough to check that everything runs.
-
-### A. Restore a copy from the team
-
-Ask the team for a recent dump of each database. Restore it under the instance's database
-name:
-
-```bash
-createdb -h 127.0.0.1 -U coremis pwpdb
-# A custom-format dump (.dump or .backup):
-pg_restore -h 127.0.0.1 -U coremis -d pwpdb --no-owner --no-privileges pwpdb.dump
-# A plain SQL dump (.sql):
-psql -h 127.0.0.1 -U coremis -d pwpdb -q -f pwpdb.sql
-```
-
-Do the same for `jobsdb` and `umepdb`. The dump may come from an older version than the
-code you cloned. Starting each instance with `--migrate` (step 10) brings it up to date.
-
-### B. Build empty databases
+The databases start empty, apart from an administrator user: no data, and none of the
+coreMIS programmes or settings.
 
 Migrations don't create openIMIS's base tables, such as `tblUsers`. Load those first from
-openIMIS's PostgreSQL scripts, and add the JSON-schema extension:
+openIMIS's PostgreSQL scripts, and add the JSON-schema extension. `EmptyDatabase.sql` creates
+the base tables with only reference data, such as the standard roles and their rights, and
+the `Admin` user:
 
 ```bash
 git clone --depth=1 --branch=develop https://github.com/openimis/database_postgresql.git /tmp/database_postgresql
 cd /tmp/database_postgresql
-bash concatenate_files.sh   # writes output/fullDemoDatabase.sql and output/EmptyDatabase.sql
+bash concatenate_files.sh   # writes output/EmptyDatabase.sql
 
 for db in pwpdb jobsdb umepdb; do
   createdb -h 127.0.0.1 -U coremis "$db"
-  psql -h 127.0.0.1 -U coremis -d "$db" -q -f output/fullDemoDatabase.sql
+  psql -h 127.0.0.1 -U coremis -d "$db" -q -f output/EmptyDatabase.sql
   psql -h 127.0.0.1 -U coremis -d "$db" -c 'CREATE EXTENSION IF NOT EXISTS "postgres-json-schema"'
 done
 ```
@@ -337,8 +317,9 @@ for instance in pwp jobsnow umep; do
 done
 ```
 
-Each one takes several minutes. Then sign in with openIMIS's demo administrator: user
-`Admin`, password `admin123`. Change that password if anyone else can reach your machine.
+Each one takes several minutes. Then sign in to each instance with the administrator
+that `EmptyDatabase.sql` creates: user `Admin`, password `admin123`. Change that password if
+anyone else can reach your machine.
 
 ## 10. Start the instances
 
@@ -403,9 +384,9 @@ ls ~/projects/coremis/frontend/openimis-fe-coremis_language_pack_js/node_modules
 | `Could not create the RabbitMQ vhost` | The broker user isn't an administrator: `sudo rabbitmqctl set_user_tags coremis administrator`. |
 | `… node_modules is missing: run yarn install there first.` | Run step 8 in the folder it names. |
 | `yarn is not on the PATH.` | Open a new terminal after installing nvm, or run `nvm use 24`. |
-| `relation "tblUsers" does not exist` during migrate | The database was created without openIMIS's base tables. Load them as in step 9B. |
-| `relation "django_apscheduler_djangojob" does not exist` | Run that first migrate with `SCHEDULER_AUTOSTART=False` (step 9B). |
-| `msr_etl: failed to register scheduled tasks` in the Django log | Harmless on an empty database (step 9B): the ETL schedule isn't configured there. |
+| `relation "tblUsers" does not exist` during migrate | The database was created without openIMIS's base tables. Load them as in step 9. |
+| `relation "django_apscheduler_djangojob" does not exist` | Run that first migrate with `SCHEDULER_AUTOSTART=False` (step 9). |
+| `msr_etl: failed to register scheduled tasks` in the Django log | Harmless on an empty database (step 9): the ETL schedule isn't configured there. |
 | `extension "postgres-json-schema" is not available` | Install the extension's files (step 4). |
 | `ENOSPC: System limit for number of file watchers reached` | Raise the file-watch limit (step 2). |
 | The frontend dev server or WSL stops without an error | WSL ran out of memory. Raise `memory` in `.wslconfig` (step 1), or run fewer instances. |
