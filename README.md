@@ -14,6 +14,9 @@ Jobs Now runs the RMEP and UPG programmes.
 
 ## Setup
 
+On a new machine, follow [SETUP.md](SETUP.md) first. It installs everything below, step by
+step, on Ubuntu 24.04 or WSL.
+
 Clone this repository as `scripts` in the folder that holds your backend and frontend
 checkouts:
 
