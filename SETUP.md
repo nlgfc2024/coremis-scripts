@@ -35,40 +35,6 @@ wsl --install -d Ubuntu-24.04
 Restart Windows if it asks you to. Then open Ubuntu from the Start menu and create your
 Linux user.
 
-**Give WSL enough memory.** By default WSL gets half of the PC's memory, and one instance
-uses about 6 GB, so two use 11–12 GB. Create `%UserProfile%\.wslconfig` in Windows, for example
-`C:\Users\<you>\.wslconfig`, with:
-
-```ini
-[wsl2]
-memory=16GB
-swap=8GB
-```
-
-Set `memory` to what your PC can spare. With 16 GB of RAM in total, set about 12GB and plan
-to run one instance at a time.
-
-**Turn on systemd** so that PostgreSQL and RabbitMQ start with WSL. In Ubuntu:
-
-```bash
-printf '[boot]\nsystemd=true\n' | sudo tee /etc/wsl.conf
-```
-
-**Restart WSL** so both settings take effect. In PowerShell:
-
-```powershell
-wsl --shutdown
-```
-
-Open Ubuntu again and check that systemd is running. The command should print `systemd`:
-
-```bash
-ps -p 1 -o comm=
-```
-
-> Keep everything in the Linux file system, for example under `~/projects`. Don't use
-> `/mnt/c/...`: the frontend dev server is very slow there and misses file changes.
-
 ## 2. Install system packages
 
 ```bash
@@ -77,17 +43,6 @@ sudo apt install -y git curl build-essential \
   python3.12 python3.12-venv python3.12-dev libpq-dev unixodbc-dev \
   postgresql postgresql-client rabbitmq-server \
   iproute2 util-linux coreutils
-```
-
-The script itself uses `curl`, `ss` (from iproute2), `setsid` (from util-linux), `timeout`
-and `realpath` (from coreutils), and `psql`.
-
-**Let the frontend dev server watch enough files.** Without this it can stop with
-`ENOSPC: System limit for number of file watchers reached`:
-
-```bash
-echo 'fs.inotify.max_user_watches=524288' | sudo tee /etc/sysctl.d/60-inotify.conf
-sudo sysctl --system
 ```
 
 ## 3. Install Node.js and yarn
@@ -168,15 +123,11 @@ instance starts.
 
 ## 6. Clone the repositories
 
-`coremis-scripts` is private, so you need access to the `nlgfc2024` GitHub organisation.
-Sign in to GitHub from WSL first, with either an SSH key or the GitHub CLI
-(`sudo apt install gh`, then `gh auth login`).
-
 Create the project root and clone into it. The script expects exactly this layout:
 
 ```bash
-mkdir -p ~/projects/coremis/backend ~/projects/coremis/frontend
-cd ~/projects/coremis
+mkdir -p ~/coremis/backend ~/coremis/frontend
+cd ~/coremis
 
 git clone -b mw/develop https://github.com/nlgfc2024/openimis-be_py.git backend/openimis-be_py
 git clone -b mw/develop https://github.com/nlgfc2024/openimis-fe_js.git frontend/openimis-fe_js
@@ -187,7 +138,7 @@ git clone https://github.com/nlgfc2024/coremis-scripts.git scripts
 You end up with:
 
 ```text
-~/projects/coremis/
+~/coremis/
 ├── backend/openimis-be_py/                          backend hub
 ├── frontend/openimis-fe_js/                         frontend hub
 ├── frontend/openimis-fe-coremis_language_pack_js/   language pack
@@ -204,7 +155,7 @@ the branch in `configs/<instance>.env`.
 **Create the venv** in the project root. It must be called `venv`:
 
 ```bash
-cd ~/projects/coremis
+cd ~/coremis
 python3.12 -m venv venv
 source venv/bin/activate
 pip install --upgrade pip
@@ -214,7 +165,7 @@ pip install --upgrade pip
 every module at the version `openimis.json` pins:
 
 ```bash
-cd ~/projects/coremis/backend/openimis-be_py/script
+cd ~/coremis/backend/openimis-be_py/script
 pip install -r ../requirements.txt
 python modules-requirements.py ../openimis.json > modules-requirements.txt
 pip install -r modules-requirements.txt
@@ -223,7 +174,7 @@ pip install -r modules-requirements.txt
 **Create the backend's `.env`:**
 
 ```bash
-cd ~/projects/coremis/backend/openimis-be_py
+cd ~/coremis/backend/openimis-be_py
 cp .env.example .env
 ```
 
@@ -259,7 +210,7 @@ Leave the other values as they are. You don't need to set these:
 `package.json`, and `yarn install` then downloads them. Both can take a while.
 
 ```bash
-cd ~/projects/coremis/frontend/openimis-fe_js
+cd ~/coremis/frontend/openimis-fe_js
 yarn load-config
 yarn install
 ```
@@ -269,7 +220,7 @@ yarn install
 **The language pack:**
 
 ```bash
-cd ~/projects/coremis/frontend/openimis-fe-coremis_language_pack_js
+cd ~/coremis/frontend/openimis-fe-coremis_language_pack_js
 yarn install
 ```
 
@@ -311,7 +262,7 @@ a database is still empty, the migrations fail with
 `relation "django_apscheduler_djangojob" does not exist`.
 
 ```bash
-cd ~/projects/coremis
+cd /coremis
 for instance in pwp jobsnow umep; do
   SCHEDULER_AUTOSTART=False scripts/runserver.sh "$instance" manage migrate --noinput
 done
@@ -326,7 +277,7 @@ anyone else can reach your machine.
 Start one instance first, with `--migrate`, to apply any migrations its database is missing:
 
 ```bash
-cd ~/projects/coremis
+cd ~/coremis
 scripts/runserver.sh pwp --migrate
 ```
 
@@ -359,19 +310,6 @@ To stop an instance, press Ctrl-C in its terminal, or from another terminal run
 > `umep.localhost`, never plain `localhost`. Instances on plain `localhost` share login
 > cookies and sign you in as the wrong user. [README.md](README.md#running-several-instances)
 > explains why.
-
-## Checking a new machine
-
-Each of these should succeed before you start an instance:
-
-```bash
-systemctl is-active postgresql rabbitmq-server                        # active, active
-psql -h 127.0.0.1 -U coremis -d postgres -Atc 'select datname from pg_database' | grep -E 'pwpdb|jobsdb|umepdb'
-curl -s -o /dev/null -w '%{http_code}\n' -u 'coremis:<broker password>' http://localhost:15672/api/whoami   # 200
-~/projects/coremis/venv/bin/python -c 'import core, social_protection; print("backend ok")'
-ls ~/projects/coremis/frontend/openimis-fe_js/node_modules/@openimis | head -3
-ls ~/projects/coremis/frontend/openimis-fe-coremis_language_pack_js/node_modules | head -3
-```
 
 ## Troubleshooting
 
