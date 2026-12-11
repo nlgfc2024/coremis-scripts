@@ -21,7 +21,7 @@ Clone this repository as `scripts` in the folder that holds your backend and fro
 checkouts:
 
 ```text
-<project root>/
+coremis/
 ├── backend/openimis-be_py/                          backend hub, with its .env
 ├── frontend/openimis-fe_js/                         frontend hub, after yarn install
 ├── frontend/openimis-fe-coremis_language_pack_js/   language pack, after yarn install
@@ -30,7 +30,7 @@ checkouts:
 ```
 
 ```bash
-cd <project root>
+cd coremis
 git clone https://github.com/nlgfc2024/coremis-scripts.git scripts
 ```
 
